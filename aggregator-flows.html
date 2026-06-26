@@ -1,0 +1,667 @@
+<title>Aggregator — Endpoint Flows &amp; curl</title>
+<style>
+  :root{
+    --paper:#f6f7f9; --card:#ffffff; --ink:#1b212e; --muted:#5c6677; --faint:#8a93a3;
+    --line:#e2e6ec; --line-strong:#cdd3dc;
+    --agg:#5b63d6; --agg-soft:#eceefb;
+    --diag:#0f9b8e; --cons:#5566d6; --offer:#d4892b; --oms:#475569; --ident:#c2557a; --client:#2a3140;
+    --code-bg:#161b26; --code-ink:#d7dce6; --code-dim:#7f8aa0; --code-str:#9ece6a; --code-key:#7aa2f7; --code-cmt:#5a6378;
+    --radius:14px;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+    line-height:1.55;font-size:16px;
+    background-image:radial-gradient(circle at 1px 1px,#e7eaef 1px,transparent 0);background-size:22px 22px;}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* header */
+  header.top{padding:56px 0 28px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--agg);font-weight:600}
+  h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:.35em 0 .25em;letter-spacing:-.02em;text-wrap:balance;font-weight:700}
+  .sub{color:var(--muted);max-width:64ch;font-size:16.5px}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{font-family:var(--mono);font-size:12px;padding:5px 11px;border:1px solid var(--line-strong);border-radius:999px;color:var(--muted);background:var(--card)}
+
+  /* sticky nav */
+  nav.jump{position:sticky;top:0;z-index:5;background:rgba(246,247,249,.86);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:28px}
+  nav.jump .wrap{display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+  nav.jump a{font-family:var(--mono);font-size:12.5px;text-decoration:none;color:var(--muted);
+    padding:6px 12px;border-radius:8px;border:1px solid transparent;transition:.15s}
+  nav.jump a:hover{color:var(--ink);background:var(--card);border-color:var(--line)}
+  nav.jump a:focus-visible{outline:2px solid var(--agg);outline-offset:2px}
+  nav.jump a b{color:var(--agg);font-weight:700}
+
+  /* endpoint card */
+  section.ep{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    margin:30px 0;padding:0;overflow:hidden;box-shadow:0 1px 2px rgba(20,28,46,.04),0 10px 30px -22px rgba(20,28,46,.28)}
+  .ep-head{padding:22px 26px 18px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .verb{font-family:var(--mono);font-weight:700;font-size:12.5px;letter-spacing:.04em;padding:5px 9px;border-radius:7px;color:#fff;flex:none;margin-top:2px}
+  .verb.post{background:#2f9e5e}.verb.get{background:#2f6fe0}.verb.put{background:#c07a17}
+  .ep-title{flex:1 1 320px;min-width:0}
+  .ep-title .path{font-family:var(--mono);font-size:16px;font-weight:600;word-break:break-word}
+  .ep-title .desc{color:var(--muted);font-size:14px;margin-top:3px}
+  .ep-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .tag{font-family:var(--mono);font-size:11px;padding:3px 8px;border-radius:6px;background:var(--paper);border:1px solid var(--line);color:var(--muted)}
+
+  .ep-body{padding:24px 26px 26px}
+  .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 14px;font-weight:600}
+
+  /* flow diagram */
+  .flow{display:flex;flex-direction:column;align-items:center;gap:0;margin:0 auto 8px}
+  .node{border-radius:10px;border:1px solid var(--line-strong);background:var(--card);
+    padding:11px 16px;min-width:240px;max-width:100%;text-align:center;position:relative}
+  .node .role{font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+  .node .name{font-weight:650;font-size:14.5px;margin-top:2px}
+  .node .ep-call{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:4px;word-break:break-word}
+  .node.client{border-color:#c9ced8;background:#fbfbfd}
+  .node.agg{border:1.5px solid var(--agg);background:var(--agg-soft);min-width:300px}
+  .node.agg .name{color:var(--agg)}
+  .node.note{border-style:dashed;background:var(--paper);min-width:0}
+  .node.note .name{font-weight:600;font-size:13px;color:var(--muted)}
+
+  .conn{width:2px;height:26px;background:var(--line-strong);position:relative}
+  .conn::after{content:"";position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);
+    border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--line-strong)}
+  .conn.lbl-conn{height:30px}
+  .conn .ctext{position:absolute;left:14px;top:50%;transform:translateY(-50%);white-space:nowrap;
+    font-family:var(--mono);font-size:11px;color:var(--faint)}
+
+  /* fan-out branches */
+  .fan{width:100%;border-top:2px solid var(--line-strong);margin-top:0;padding-top:22px;position:relative}
+  .fan::before{content:"";position:absolute;top:-26px;left:50%;width:2px;height:26px;background:var(--line-strong);transform:translateX(-50%)}
+  .branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .branch{border:1px solid var(--line);border-left-width:4px;border-radius:9px;padding:11px 13px;background:var(--card)}
+  .branch .bkey{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.04em}
+  .branch .bsvc{font-size:13px;font-weight:600;margin-top:1px}
+  .branch .burl{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:5px;word-break:break-all;line-height:1.4}
+  .b-diag{border-left-color:var(--diag)} .b-diag .bkey{color:var(--diag)}
+  .b-cons{border-left-color:var(--cons)} .b-cons .bkey{color:var(--cons)}
+  .b-offer{border-left-color:var(--offer)} .b-offer .bkey{color:var(--offer)}
+  .b-oms{border-left-color:var(--oms)} .b-oms .bkey{color:var(--oms)}
+  .b-ident{border-left-color:var(--ident)} .b-ident .bkey{color:var(--ident)}
+
+  .seq{display:flex;flex-direction:column;gap:10px;margin:2px 0 8px}
+  .step{display:flex;gap:12px;align-items:flex-start}
+  .step .num{flex:none;width:24px;height:24px;border-radius:7px;background:var(--ink);color:#fff;
+    font-family:var(--mono);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .step.in .num{background:var(--agg)}
+  .step .body{min-width:0}
+  .step .what{font-size:14px}
+  .step .call{font-family:var(--mono);font-size:11.5px;color:var(--muted);word-break:break-all;margin-top:2px}
+
+  /* code panel */
+  .code-wrap{margin-top:22px;border-radius:12px;overflow:hidden;border:1px solid #222a3a}
+  .code-bar{background:#11151e;color:var(--code-dim);font-family:var(--mono);font-size:11.5px;
+    padding:9px 14px;display:flex;align-items:center;gap:8px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid #222a3a}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  pre{margin:0;background:var(--code-bg);color:var(--code-ink);font-family:var(--mono);font-size:12.5px;
+    line-height:1.7;padding:16px 18px;overflow-x:auto;white-space:pre}
+  pre .c{color:var(--code-cmt);font-style:italic}
+  pre .m{color:var(--code-key);font-weight:600}
+  pre .s{color:var(--code-str)}
+  pre .u{color:#c4b5fd}
+  pre .req{color:#f0a868;font-style:italic;font-weight:600}
+  pre .res{color:#7dcfff;font-style:italic;font-weight:600}
+  pre .j{color:#aeb9cf}
+  pre .jb{color:#bb9af7}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 2px;font-size:12.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px}
+  .swatch{width:12px;height:12px;border-radius:3px;flex:none}
+
+  footer{color:var(--faint);font-size:13px;text-align:center;padding:36px 0 60px}
+  footer code{font-family:var(--mono);font-size:12px}
+  hr.div{border:0;border-top:1px solid var(--line);margin:0}
+  @media (max-width:560px){ .node.agg,.node{min-width:0;width:100%} }
+
+  /* API inventory table */
+  .inv-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  table.inv{border-collapse:collapse;width:100%;min-width:740px;font-size:13.5px}
+  table.inv th,table.inv td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.inv thead th{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);background:var(--paper);position:sticky;top:0}
+  table.inv th.num,table.inv td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  table.inv tr:last-child td{border-bottom:0}
+  table.inv td.ep{font-family:var(--mono);font-size:12.5px;font-weight:600;white-space:nowrap}
+  table.inv tr.dim td{color:var(--faint)}
+  table.inv td.num.zero{color:#b9c0cc}
+  .vb{font-family:var(--mono);font-weight:700;font-size:10.5px;padding:2px 6px;border-radius:5px;color:#fff;display:inline-block}
+  .vb.post{background:#2f9e5e}.vb.get{background:#2f6fe0}.vb.put{background:#c07a17}
+  .pill{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:999px;font-weight:700;white-space:nowrap;letter-spacing:.02em}
+  .pill.live{background:#e6f6ec;color:#1f7a44}.pill.warn{background:#fdf2dc;color:#9a6a12}
+  .pill.dead{background:#f6e7e7;color:#a23a3a}.pill.infra{background:#eceef2;color:#5c6677}
+
+  /* per-card hit strip */
+  .hitstrip{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 22px}
+  .hitstrip .cell{flex:1 1 80px;padding:9px 14px;border-right:1px solid var(--line);text-align:center}
+  .hitstrip .cell:last-child{border-right:0}
+  .hitstrip .w{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
+  .hitstrip .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;letter-spacing:-.01em}
+  .note{font-size:12.5px;color:var(--muted);margin:12px 2px 0;line-height:1.55}
+  .mig{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:6px;font-weight:700;white-space:nowrap;display:inline-block}
+  .mig.cart{background:#e2eefb;color:#235e9e}
+  .mig.order{background:#ece6f9;color:#6a3fbd}
+  .mig.drop{background:#f1f2f4;color:#98a0ad}
+  .mig-badge{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;
+    padding:6px 12px;border-radius:8px;font-weight:600}
+  .mig-badge.cart{background:#e2eefb;color:#235e9e;border:1px solid #c3dbf5}
+  .mig-badge.order{background:#ece6f9;color:#6a3fbd;border:1px solid #d6c7f0}
+  .mig-badge .arrow{opacity:.6;font-weight:400}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow">backend-oms-aggregator · WE-1670</div>
+    <h1>Aggregator endpoint flows &amp; curl</h1>
+    <p class="sub">The four live endpoints, each traced from caller → aggregator → downstream product services, with the exact prod routing plus a runnable <code>curl</code> <span style="color:#f0a868;font-weight:600">request</span> and example <span style="color:#7dcfff;font-weight:600">response</span> for every hop. Routing is keyed by <code>clientId</code> and read from <code>application-production.properties</code>; downstream <code>data</code> bodies are passed through opaquely, so the payloads shown are representative.</p>
+    <div class="meta-row">
+      <span class="chip">Base · /aggregator/api</span>
+      <span class="chip">Stateless fan-out · WebFlux</span>
+      <span class="chip">No DB · Redis cache only</span>
+    </div>
+    <div class="legend" style="margin-top:18px">
+      <span><i class="swatch" style="background:var(--diag)"></i>Diagnostics · LABTEST_PROD</span>
+      <span><i class="swatch" style="background:var(--cons)"></i>Consultation · DC_PROD</span>
+      <span><i class="swatch" style="background:var(--offer)"></i>Offers · OFFER_PROD</span>
+      <span><i class="swatch" style="background:var(--oms)"></i>OMS / Orders</span>
+      <span><i class="swatch" style="background:var(--ident)"></i>Identity</span>
+    </div>
+  </div>
+</header>
+
+<nav class="jump">
+  <div class="wrap">
+    <a href="#inventory"><b>≡</b> all endpoints</a>
+    <a href="#e1"><b>POST</b> product-details</a>
+    <a href="#e2"><b>GET</b> v4/ordered-product-details</a>
+    <a href="#e3"><b>GET</b> v2/orderDetails</a>
+    <a href="#e4"><b>PUT</b> transaction/update</a>
+    <a href="#legacy"><b>×</b> legacy / inactive</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ============ API INVENTORY ============ -->
+  <section class="ep" id="inventory">
+    <div class="ep-head">
+      <div class="ep-title">
+        <div class="path" style="font-family:var(--sans);font-weight:700;font-size:19px">All endpoints — usage by window</div>
+        <div class="desc">Every route on <code>AggregatorController</code> plus <code>/health</code>, with real production hit counts pulled from ELK on 25-Jun-2026.</div>
+      </div>
+      <div class="ep-tags"><span class="tag">9 routes + health</span><span class="tag">4 live · 5 dead</span></div>
+    </div>
+    <div class="ep-body">
+      <div class="inv-wrap">
+        <table class="inv">
+          <thead><tr>
+            <th>Endpoint</th><th>Verb</th><th>Caller</th><th>Status</th><th>Migrate to</th>
+            <th class="num">5 d</th><th class="num">30 d</th><th class="num">60 d*</th><th class="num">90 d*</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td class="ep">/v1/user/{userId}/product-details</td><td><span class="vb post">POST</span></td>
+              <td>cart-service <span style="color:var(--faint)">· internal</span></td><td><span class="pill live">ACTIVE · TOP</span></td><td><span class="mig cart">cart service</span></td>
+              <td class="num">7,239</td><td class="num">54,344</td><td class="num">82,944</td><td class="num">82,944</td>
+            </tr>
+            <tr>
+              <td class="ep">/v4/ordered-product-details</td><td><span class="vb get">GET</span></td>
+              <td>mobile app</td><td><span class="pill live">ACTIVE · CURRENT</span></td><td><span class="mig order">order service</span></td>
+              <td class="num">5,855</td><td class="num">32,885</td><td class="num">48,974</td><td class="num">48,974</td>
+            </tr>
+            <tr>
+              <td class="ep">/v2/orderDetails</td><td><span class="vb get">GET</span></td>
+              <td>admin-panel-v2</td><td><span class="pill live">IN USE</span></td><td><span class="mig order">order service</span></td>
+              <td class="num">141</td><td class="num">597</td><td class="num">1,085</td><td class="num">1,085</td>
+            </tr>
+            <tr>
+              <td class="ep">/v1/transaction/update</td><td><span class="vb put">PUT</span></td>
+              <td>cart-service <span style="color:var(--faint)">· internal</span></td><td><span class="pill live">IN USE</span></td><td><span class="mig cart">cart service</span></td>
+              <td class="num">117</td><td class="num">1,039</td><td class="num">1,563</td><td class="num">1,563</td>
+            </tr>
+            <tr class="dim">
+              <td class="ep">/v3/ordered-product-details</td><td><span class="vb get">GET</span></td>
+              <td>—</td><td><span class="pill warn">NEAR-DEPRECATED</span></td><td><span class="mig drop">dropped</span></td>
+              <td class="num zero">0</td><td class="num">3</td><td class="num">3</td><td class="num">3</td>
+            </tr>
+            <tr class="dim">
+              <td class="ep">/v2/ordered-product-details</td><td><span class="vb get">GET</span></td>
+              <td>—</td><td><span class="pill dead">DEPRECATED</span></td><td><span class="mig drop">dropped</span></td>
+              <td class="num zero">0</td><td class="num">10</td><td class="num">10</td><td class="num">10</td>
+            </tr>
+            <tr class="dim">
+              <td class="ep">/v1/ordered-product-details</td><td><span class="vb get">GET</span></td>
+              <td>—</td><td><span class="pill dead">DEPRECATED</span></td><td><span class="mig drop">dropped</span></td>
+              <td class="num zero">0</td><td class="num zero">0</td><td class="num zero">0</td><td class="num zero">0</td>
+            </tr>
+            <tr class="dim">
+              <td class="ep">/v1/transactions/remove</td><td><span class="vb put">PUT</span></td>
+              <td>—</td><td><span class="pill dead">UNUSED</span></td><td><span class="mig drop">dropped</span></td>
+              <td class="num zero">0</td><td class="num zero">0</td><td class="num zero">0</td><td class="num zero">0</td>
+            </tr>
+            <tr class="dim">
+              <td class="ep">/health</td><td><span class="vb get">GET</span></td>
+              <td>infra probe</td><td><span class="pill infra">INFRA</span></td><td><span class="mig drop">n/a</span></td>
+              <td class="num zero">—</td><td class="num zero">—</td><td class="num zero">—</td><td class="num zero">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note"><strong>Migration split:</strong> the 4 live endpoints move to two homes — <span class="mig cart">cart service</span> takes <code>product-details</code> + <code>transaction/update</code> (both already called by cart-service); <span class="mig order">order service</span> takes <code>v4/ordered-product-details</code> + <code>v2/orderDetails</code> (order-centric reads). The 5 inactive routes are <span class="mig drop">dropped</span>.</p>
+      <p class="note"><strong>* 60 d and 90 d are identical</strong> because prod log retention is ≈ 50 days (earliest available log 6-May-2026) — both columns therefore reflect <em>all available history</em>, not a true 60/90-day window. All counts are live ELK figures (25-Jun-2026) and supersede the older CSV (“after 10-Mar-2026”). Internal endpoints (<code>product-details</code>, <code>transaction/update</code>) are counted from aggregator app-logs since they bypass the API gateway; gateway-routed reads are counted by API path.</p>
+    </div>
+  </section>
+
+  <!-- ============ ENDPOINT 1 ============ -->
+  <section class="ep" id="e1">
+    <div class="ep-head">
+      <span class="verb post">POST</span>
+      <div class="ep-title">
+        <div class="path">/v1/user/{userId}/product-details</div>
+        <div class="desc">cart-service · validate SKUs/products for a user — fan-out per clientId, merge into one payload</div>
+      </div>
+      <div class="ep-tags"><span class="tag">caller: cart-service</span></div>
+    </div>
+    <div class="ep-body">
+      <div style="margin:0 0 16px"><span class="mig-badge cart">migrate to <span class="arrow">→</span> cart service</span></div>
+      <div class="hitstrip">
+        <div class="cell"><div class="w">5 days</div><div class="v">7,239</div></div>
+        <div class="cell"><div class="w">30 days</div><div class="v">54,344</div></div>
+        <div class="cell"><div class="w">60 days*</div><div class="v">82,944</div></div>
+        <div class="cell"><div class="w">90 days*</div><div class="v">82,944</div></div>
+      </div>
+      <p class="lbl">Flow — fan-out by clientId</p>
+      <div class="flow">
+        <div class="node client"><div class="role">caller</div><div class="name">cart-service</div><div class="ep-call">POST /aggregator/api/v1/user/{userId}/product-details</div></div>
+        <div class="conn lbl-conn"><span class="ctext">ProductDetailsDto { items[] }</span></div>
+        <div class="node agg"><div class="role">aggregator</div><div class="name">productDetails()</div><div class="ep-call">groupBy(items, clientId) → parallel Flux/Mono</div></div>
+        <div class="fan">
+          <div class="branches">
+            <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics — validate</div><div class="burl">POST diagnostics.onsurity.internal/diagnostics/api/v1/validate</div></div>
+            <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation — validate</div><div class="burl">POST consultation.onsurity.internal/api/v1/user/{userId}/validate</div></div>
+            <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers — validate</div><div class="burl">POST offers.onsurity.internal/api/offers/v1/user/{userId}/validate</div></div>
+          </div>
+        </div>
+        <div class="conn lbl-conn"><span class="ctext">merge skuDetails[] · checkUnsuccessfulMeta per bucket</span></div>
+        <div class="node client"><div class="role">response</div><div class="name">APIResponse[ ProductDetailResponseDto ]</div><div class="ep-call">{ skuDetails: [ …merged data per bucket ] }</div></div>
+      </div>
+      <div class="code-wrap">
+        <div class="code-bar"><i class="dot" style="background:#2f9e5e"></i>curl + response · product-details fan-out</div>
+<pre><span class="req"># ── 1) cart-service ─► aggregator · REQUEST</span>
+curl -X <span class="m">POST</span> <span class="s">'http://aggregator.onsurity.internal/aggregator/api/v1/user/{userId}/product-details'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{
+        "items": [
+          {"productId":"P1","skuId":"SKU_LAB","quantity":1,"clientId":"LABTEST_PROD","itemId":101,"onBehalfOfId":"{userId}","transactionId":"T1"},
+          {"productId":"P2","skuId":"SKU_DC","quantity":1,"clientId":"DC_PROD","itemId":102,"onBehalfOfId":"{userId}","transactionId":"T2"},
+          {"productId":"P3","skuId":"SKU_OFF","quantity":1,"clientId":"OFFER_PROD","itemId":103,"onBehalfOfId":"{userId}","transactionId":"T3"}
+        ]
+      }'</span>
+<span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;ProductDetailResponseDto&gt; (skuDetails = merged downstream data, one per bucket)</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": {
+    "skuDetails": [
+      { "skuId": "SKU_LAB", "productId": "P1", "valid": <span class="jb">true</span>, "price": 1499.00 },
+      { "skuId": "SKU_DC",  "productId": "P2", "valid": <span class="jb">true</span>, "price": 499.00 },
+      { "skuId": "SKU_OFF", "productId": "P3", "valid": <span class="jb">true</span>, "price": 0.00 }
+    ]
+  }
+}</span>
+
+<span class="req"># ── 2) aggregator ─► Diagnostics (clientId = LABTEST_PROD) · REQUEST</span>
+curl -X <span class="m">POST</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/validate'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"items":[{"productId":"P1","skuId":"SKU_LAB","quantity":1,"clientId":"LABTEST_PROD","itemId":101,"onBehalfOfId":"{userId}","transactionId":"T1"}],"userId":"{userId}"}'</span>
+<span class="res"># ◄─ RESPONSE 200 · DownStreamProductDetailsResponseDto { meta, data } · data is opaque (Object), passed through into skuDetails[]</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
+  "data": { "skuId": "SKU_LAB", "productId": "P1", "valid": <span class="jb">true</span>, "price": 1499.00, "available": <span class="jb">true</span> }
+}</span>
+
+<span class="req"># ── 3) aggregator ─► Consultation (clientId = DC_PROD) · REQUEST</span>
+curl -X <span class="m">POST</span> <span class="s">'http://consultation.onsurity.internal/api/v1/user/{userId}/validate'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"items":[{"productId":"P2","skuId":"SKU_DC","quantity":1,"clientId":"DC_PROD","itemId":102,"onBehalfOfId":"{userId}","transactionId":"T2"}],"userId":"{userId}"}'</span>
+<span class="res"># ◄─ RESPONSE 200 · DownStreamProductDetailsResponseDto { meta, data }</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
+  "data": { "skuId": "SKU_DC", "productId": "P2", "valid": <span class="jb">true</span>, "price": 499.00 }
+}</span>
+
+<span class="req"># ── 4) aggregator ─► Offers (clientId = OFFER_PROD) · REQUEST</span>
+curl -X <span class="m">POST</span> <span class="s">'http://offers.onsurity.internal/api/offers/v1/user/{userId}/validate'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"items":[{"productId":"P3","skuId":"SKU_OFF","quantity":1,"clientId":"OFFER_PROD","itemId":103,"onBehalfOfId":"{userId}","transactionId":"T3"}],"userId":"{userId}"}'</span>
+<span class="res"># ◄─ RESPONSE 200 · DownStreamProductDetailsResponseDto { meta, data }</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
+  "data": { "skuId": "SKU_OFF", "productId": "P3", "valid": <span class="jb">true</span>, "price": 0.00 }
+}</span>
+
+<span class="c"># NOTE: any bucket returning meta.isSuccess=false triggers checkUnsuccessfulMeta() → request fails with that bucket's meta.</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENDPOINT 2 ============ -->
+  <section class="ep" id="e2">
+    <div class="ep-head">
+      <span class="verb get">GET</span>
+      <div class="ep-title">
+        <div class="path">/v4/ordered-product-details?orderId=&amp;userId=</div>
+        <div class="desc">Mobile app · order details — IDOR-protected (WE-1071), threshold + retry-payment enrichment</div>
+      </div>
+      <div class="ep-tags"><span class="tag">caller: mobile app</span><span class="tag">IDOR-guarded</span></div>
+    </div>
+    <div class="ep-body">
+      <div style="margin:0 0 16px"><span class="mig-badge order">migrate to <span class="arrow">→</span> order service</span></div>
+      <div class="hitstrip">
+        <div class="cell"><div class="w">5 days</div><div class="v">5,855</div></div>
+        <div class="cell"><div class="w">30 days</div><div class="v">32,885</div></div>
+        <div class="cell"><div class="w">60 days*</div><div class="v">48,974</div></div>
+        <div class="cell"><div class="w">90 days*</div><div class="v">48,974</div></div>
+      </div>
+      <p class="lbl">Flow — sequential reads, per-child fan-out</p>
+      <div class="seq">
+        <div class="step in"><div class="num">↓</div><div class="body"><div class="what">Mobile app → Gateway → Aggregator <code>orderDetailsV4()</code></div><div class="call">GET /aggregator/api/v4/ordered-product-details?orderId=&amp;userId=  · Cookie: session_id</div></div></div>
+        <div class="step"><div class="num">✓</div><div class="body"><div class="what"><strong>validateUserAccess(userId)</strong> — in-process; throws <code>ACCESS_DENIED</code> on mismatch</div><div class="call">UserAccessService · AuthContext (ThreadLocal) vs requested userId — WE-1071</div></div></div>
+        <div class="step"><div class="num">1</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — fetch order + child orders</div><div class="call">GET orders.onsurity.internal/order/api/v1/order/{orderId}/subOrder → childOrderList[]</div></div></div>
+        <div class="step"><div class="num">2</div><div class="body"><div class="what">Aggregator → <strong>Diagnostics</strong> — provider threshold <em>(per child, status ≠ CREATED)</em></div><div class="call">GET diagnostics.onsurity.internal/diagnostics/api/v1/provider/order/{childOrderId}/get-provider</div></div></div>
+      </div>
+      <p class="lbl" style="margin-top:18px">3 · downstream order-details by clientId <span style="text-transform:none;letter-spacing:0;color:var(--faint)">(downstream.new.orderdetails.endpoint_V1)</span></p>
+      <div class="branches">
+        <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics</div><div class="burl">GET diagnostics.onsurity.internal/diagnostics/api/v3/order/{childOrderId}/user/{userId}</div></div>
+        <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation</div><div class="burl">GET consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}</div></div>
+        <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers</div><div class="burl">GET offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}</div></div>
+      </div>
+      <div class="seq" style="margin-top:14px">
+        <div class="step"><div class="num">4</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — retry-payment availability</div><div class="call">GET orders.onsurity.internal/order/api/v1/user/{userId}/order/{orderId}/check-retry-payment</div></div></div>
+        <div class="step in"><div class="num">↑</div><div class="body"><div class="what">Aggregator → app — aggregate &amp; return</div><div class="call">APIResponse[ OrderHistoryDetailsResponseDto { billDetails, retryPayment, orderDetails[], paymentStatus… } ]</div></div></div>
+      </div>
+      <div class="code-wrap">
+        <div class="code-bar"><i class="dot" style="background:#2f6fe0"></i>curl + response · v4 ordered-product-details</div>
+<pre><span class="req"># ── 1) app ─► gateway ─► aggregator · REQUEST</span>
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v4/ordered-product-details?orderId={orderId}&amp;userId={userId}'</span> \
+  -H <span class="s">'Cookie: session_id={jwt}'</span>
+<span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;OrderHistoryDetailsResponseDto&gt; (final aggregated payload — see step 6)</span>
+
+<span class="c"># (in-process) validateUserAccess(userId) → throws ACCESS_DENIED (403) on mismatch (WE-1071); no HTTP hop</span>
+
+<span class="req"># ── 2) aggregator ─► OMS : order + child orders · REQUEST</span>
+curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.internal/order/api/v1/order/{orderId}/subOrder'</span>
+<span class="res"># ◄─ RESPONSE 200 · GetOrderAndChildOrders (note JSON keys: orders, orderAmount, cntAmount)</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": {
+    "orders": [ { "orderId": "CHILD-1", "clientId": "LABTEST_PROD", "status": "CONFIRMED" } ],
+    "userId": "{userId}", "cartId": "CART-789",
+    "orderAmount": 1499.00, "baseAmount": 1270.34, "gstAmount": 228.66,
+    "discountAmount": 0, "cntAmount": 0,
+    "paymentStatus": "Success", "paymentMode": "UPI", "paymentDate": "2026-06-20T11:32:00Z"
+  }
+}</span>
+
+<span class="req"># ── 3) aggregator ─► Diagnostics : provider threshold (per child where status != CREATED) · REQUEST</span>
+curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/provider/order/{childOrderId}/get-provider'</span>
+<span class="res"># ◄─ RESPONSE 200 · ProviderClass · data is the threshold amount as a String</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": "500"
+}</span>
+
+<span class="req"># ── 4) aggregator ─► downstream order details by clientId (v4 routing) · REQUEST</span>
+<span class="c">#    LABTEST_PROD</span>
+curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v3/order/{childOrderId}/user/{userId}'</span>
+<span class="c">#    DC_PROD</span>
+curl -X <span class="m">GET</span> <span class="s">'http://consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}'</span>
+<span class="c">#    OFFER_PROD</span>
+curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}'</span>
+<span class="res"># ◄─ RESPONSE 200 · OrderHistoryDetails { meta, data } · data is { "&lt;serviceKey&gt;": [ … ] }, grouped/reduced by its top-level key</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
+  "data": {
+    "LAB_TESTS": [
+      { "orderId": "CHILD-1", "skuId": "SKU_LAB", "productTitle": "Complete Blood Count",
+        "orderStatus": "CONFIRMED", "amount": 1499.00 }
+    ]
+  }
+}</span>
+
+<span class="req"># ── 5) aggregator ─► OMS : retry payment availability · REQUEST</span>
+curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.internal/order/api/v1/user/{userId}/order/{orderId}/check-retry-payment'</span>
+<span class="res"># ◄─ RESPONSE 200 · CheckRetryPayment (failures here are swallowed → retryPayment defaults to false)</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": { "retryAvailable": <span class="jb">false</span> }
+}</span>
+
+<span class="res"># ◄─ 6) aggregator ─► app · FINAL RESPONSE · APIResponse&lt;OrderHistoryDetailsResponseDto&gt;</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": {
+    "orderDetails": [ { "LAB_TESTS": [ { "orderId": "CHILD-1", "skuId": "SKU_LAB", "orderStatus": "CONFIRMED", "amount": 1499.00 } ] } ],
+    "billDetails": { "baseAmount": 1270.34, "totalTax": 228.66, "paidAmount": 1499.00, "discount": 0, "ctAmount": 0, "infoText": <span class="jb">null</span> },
+    "orderId": "{orderId}", "cartId": "CART-789", "retryPayment": <span class="jb">false</span>,
+    "paymentStatus": "Success", "paymentMode": "UPI", "paymentDate": "2026-06-20T11:32:00Z"
+  }
+}</span>
+<span class="c"># infoText is populated (threshold message) only when cntAmount &gt; 0 and a provider threshold was fetched.</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENDPOINT 3 ============ -->
+  <section class="ep" id="e3">
+    <div class="ep-head">
+      <span class="verb get">GET</span>
+      <div class="ep-title">
+        <div class="path">/v2/orderDetails</div>
+        <div class="desc">Admin Panel v2 (browser via gateway) · paginated order listing — resolve user, list orders, enrich per child</div>
+      </div>
+      <div class="ep-tags"><span class="tag">caller: admin-panel-v2</span></div>
+    </div>
+    <div class="ep-body">
+      <div style="margin:0 0 16px"><span class="mig-badge order">migrate to <span class="arrow">→</span> order service</span></div>
+      <div class="hitstrip">
+        <div class="cell"><div class="w">5 days</div><div class="v">141</div></div>
+        <div class="cell"><div class="w">30 days</div><div class="v">597</div></div>
+        <div class="cell"><div class="w">60 days*</div><div class="v">1,085</div></div>
+        <div class="cell"><div class="w">90 days*</div><div class="v">1,085</div></div>
+      </div>
+      <p class="lbl">Flow — identity → orders → per-child enrichment</p>
+      <div class="seq">
+        <div class="step in"><div class="num">↓</div><div class="body"><div class="what">Admin Panel v2 → Gateway → Aggregator <code>getOrderDetails()</code></div><div class="call">GET /aggregator/api/v2/orderDetails?page&amp;size&amp;phoneNumber&amp;startDate&amp;endDate&amp;clientId[]  · CORS admin-panel-v2.onsurity.com</div></div></div>
+        <div class="step"><div class="num">1</div><div class="body"><div class="what">Aggregator → <strong>Identity</strong> — resolve user by mobile</div><div class="call">GET identity.onsurity.internal/api/v1/users/get-by-mobile?mobile={mobile} → userId, name, email</div></div></div>
+        <div class="step"><div class="num">2</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — paginated orders (POST)</div><div class="call">POST orders.onsurity.internal/order/api/v1/orders?page=&amp;size=  body { startDate, endDate, userId, clientId[] } → childOrderList[]</div></div></div>
+      </div>
+      <p class="lbl" style="margin-top:18px">3 · per-child order-details by clientId <span style="text-transform:none;letter-spacing:0;color:var(--faint)">(legacy v2 · downstream.orderdetails.endpoint)</span></p>
+      <div class="branches">
+        <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics</div><div class="burl">GET diagnostics.onsurity.internal/diagnostics/api/v1/order/{childOrderId}</div></div>
+        <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation</div><div class="burl">GET consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}</div></div>
+        <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers</div><div class="burl">GET offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}</div></div>
+      </div>
+      <div class="seq" style="margin-top:14px">
+        <div class="step in"><div class="num">↑</div><div class="body"><div class="what">Aggregator → Gateway → Admin Panel v2 — group + paginate</div><div class="call">APIResponse[ OrderResponseDetailsV2 { userName, phoneNumber, email, orderDetails[], size, totalPages, totalElementCount } ]</div></div></div>
+      </div>
+      <div class="code-wrap">
+        <div class="code-bar"><i class="dot" style="background:#2f6fe0"></i>curl + response · v2 orderDetails</div>
+<pre><span class="req"># ── 1) admin panel ─► gateway ─► aggregator · REQUEST</span>
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v2/orderDetails?page=1&amp;size=10&amp;phoneNumber={mobile}&amp;startDate=2026-01-01&amp;endDate=2026-06-25&amp;clientId=LABTEST_PROD&amp;clientId=DC_PROD'</span> \
+  -H <span class="s">'Cookie: session_id={jwt}'</span>
+<span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;OrderResponseDetailsV2&gt; (final aggregated payload — see step 4)</span>
+
+<span class="req"># ── 2) aggregator ─► Identity : resolve user by mobile · REQUEST</span>
+curl -X <span class="m">GET</span> <span class="s">'http://identity.onsurity.internal/api/v1/users/get-by-mobile?mobile={mobile}'</span>
+<span class="res"># ◄─ RESPONSE 200 · IdentityApiResponse · data.id becomes userId for the OMS query</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": {
+    "id": "{userId}", "firstName": "Asha", "userTypes": ["MEMBER"], "active": <span class="jb">true</span>,
+    "userMobiles": [ { "mobile": "{mobile}" } ],
+    "userEmails":  [ { "email": "asha@example.com" } ]
+  }
+}</span>
+
+<span class="req"># ── 3) aggregator ─► OMS : paginated orders (POST) · REQUEST</span>
+curl -X <span class="m">POST</span> <span class="s">'http://orders.onsurity.internal/order/api/v1/orders?page=1&amp;size=10'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"startDate":"2026-01-01","endDate":"2026-06-25","userId":"{userId}","clientId":["LABTEST_PROD","DC_PROD"]}'</span>
+<span class="res"># ◄─ RESPONSE 200 · OrderDetailsResponse { meta, data: { orders[], size, totalPages, totalElementCount } }</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": {
+    "orders": [ { "orderId": "CHILD-1", "clientId": "LABTEST_PROD", "status": "CONFIRMED" } ],
+    "size": 10, "totalPages": 1, "totalElementCount": 1
+  }
+}</span>
+
+<span class="req"># ── 4) aggregator ─► downstream order details per child (legacy v2 routing) · REQUEST</span>
+<span class="c">#    LABTEST_PROD</span>
+curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/order/{childOrderId}'</span>
+<span class="c">#    DC_PROD</span>
+curl -X <span class="m">GET</span> <span class="s">'http://consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}'</span>
+<span class="c">#    OFFER_PROD</span>
+curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}'</span>
+<span class="res"># ◄─ RESPONSE 200 · OrderHistoryDetails { meta, data } · data is { "&lt;serviceKey&gt;": [ … ] }, grouped by top-level key</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
+  "data": { "LAB_TESTS": [ { "orderId": "CHILD-1", "skuId": "SKU_LAB", "orderStatus": "CONFIRMED", "amount": 1499.00 } ] }
+}</span>
+
+<span class="res"># ◄─ 5) aggregator ─► admin panel · FINAL RESPONSE · APIResponse&lt;OrderResponseDetailsV2&gt;</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": {
+    "userName": "Asha", "phoneNumber": "{mobile}", "email": "asha@example.com",
+    "orderDetails": [ { "LAB_TESTS": [ { "orderId": "CHILD-1", "skuId": "SKU_LAB", "orderStatus": "CONFIRMED", "amount": 1499.00 } ] } ],
+    "size": 10, "totalPages": 1, "totalElementCount": 1
+  }
+}</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENDPOINT 4 ============ -->
+  <section class="ep" id="e4">
+    <div class="ep-head">
+      <span class="verb put">PUT</span>
+      <div class="ep-title">
+        <div class="path">/v1/transaction/update</div>
+        <div class="desc">cart-service · update a single transaction — HTTP verb to downstream branches on the <code>action</code></div>
+      </div>
+      <div class="ep-tags"><span class="tag">caller: cart-service</span></div>
+    </div>
+    <div class="ep-body">
+      <div style="margin:0 0 16px"><span class="mig-badge cart">migrate to <span class="arrow">→</span> cart service</span></div>
+      <div class="hitstrip">
+        <div class="cell"><div class="w">5 days</div><div class="v">117</div></div>
+        <div class="cell"><div class="w">30 days</div><div class="v">1,039</div></div>
+        <div class="cell"><div class="w">60 days*</div><div class="v">1,563</div></div>
+        <div class="cell"><div class="w">90 days*</div><div class="v">1,563</div></div>
+      </div>
+      <p class="lbl">Flow — verb chosen by action</p>
+      <div class="flow">
+        <div class="node client"><div class="role">caller</div><div class="name">cart-service</div><div class="ep-call">PUT /aggregator/api/v1/transaction/update</div></div>
+        <div class="conn lbl-conn"><span class="ctext">UpdateTransactionItemDto { clientId, transactionId, quantity, action }</span></div>
+        <div class="node agg"><div class="role">aggregator</div><div class="name">updateTransaction()</div><div class="ep-call">resolve removecart URL by clientId · branch on action</div></div>
+        <div class="fan">
+          <div class="branches" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+            <div class="branch b-oms"><div class="bkey">action = ADD | SUBTRACT</div><div class="bsvc">→ HTTP PUT</div><div class="burl">{clientId}/transaction/remove</div></div>
+            <div class="branch b-oms"><div class="bkey">action = DELETE | UPDATE</div><div class="bsvc">→ HTTP DELETE</div><div class="burl">{clientId}/transaction/remove</div></div>
+          </div>
+          <div class="branches" style="margin-top:14px">
+            <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="burl">diagnostics.onsurity.internal/diagnostics/api/v1/transaction/remove</div></div>
+            <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="burl">consultation.onsurity.internal/api/v1/transaction/remove</div></div>
+            <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="burl">offers.onsurity.internal/api/offers/v1/transaction/remove</div></div>
+          </div>
+        </div>
+        <div class="conn lbl-conn"><span class="ctext">DownStreamUpdateTransactionDto · relay meta error if !isSuccess</span></div>
+        <div class="node client"><div class="role">response</div><div class="name">APIResponse[ UpdateTransactionResponseDto ]</div></div>
+      </div>
+      <div class="code-wrap">
+        <div class="code-bar"><i class="dot" style="background:#c07a17"></i>curl + response · transaction update</div>
+<pre><span class="req"># ── 1) cart-service ─► aggregator · REQUEST</span>
+curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.onsurity.internal/aggregator/api/v1/transaction/update'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"clientId":"LABTEST_PROD","transactionId":"T123","quantity":1,"action":"ADD"}'</span>
+<span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;UpdateTransactionResponseDto&gt; (relays downstream data; see step 2)</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
+  "data": { "transactionId": "T123", "message": "Transaction updated", "isSuccess": <span class="jb">true</span> }
+}</span>
+
+<span class="req"># ── 2a) action = ADD | SUBTRACT ─► downstream HTTP PUT · REQUEST</span>
+curl -X <span class="m">PUT</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/transaction/remove'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"clientId":"LABTEST_PROD","transactionId":"T123","quantity":1,"action":"ADD"}'</span>
+<span class="c">#    DC_PROD    ─► consultation.onsurity.internal/api/v1/transaction/remove</span>
+<span class="c">#    OFFER_PROD ─► offers.onsurity.internal/api/offers/v1/transaction/remove</span>
+
+<span class="req"># ── 2b) action = DELETE | UPDATE ─► downstream HTTP DELETE (same URLs) · REQUEST</span>
+curl -X <span class="m">DELETE</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/transaction/remove'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"clientId":"LABTEST_PROD","transactionId":"T123","action":"DELETE"}'</span>
+<span class="res"># ◄─ RESPONSE 200 · DownStreamUpdateTransactionDto { meta, data } (same shape for 2a and 2b)</span>
+<span class="j">{
+  "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
+  "data": { "transactionId": "T123", "message": "Transaction updated", "isSuccess": <span class="jb">true</span> }
+}</span>
+<span class="c"># If downstream meta.isSuccess=false → RelayOfMessageException: aggregator relays that meta back to cart-service.</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEGACY / INACTIVE ============ -->
+  <section class="ep" id="legacy">
+    <div class="ep-head">
+      <span class="verb get" style="background:#8a93a3">DEAD</span>
+      <div class="ep-title">
+        <div class="path">Legacy &amp; inactive endpoints</div>
+        <div class="desc">Still mapped on the controller but carrying ~zero traffic — dropped with the service, not migrated to OMS. curl kept for reference.</div>
+      </div>
+      <div class="ep-tags"><span class="tag">5 routes</span><span class="tag">not migrated</span></div>
+    </div>
+    <div class="ep-body">
+      <div class="code-wrap">
+        <div class="code-bar"><i class="dot" style="background:#8a93a3"></i>curl — legacy / inactive routes (hits: 5d / 30d / 60d* / 90d*)</div>
+<pre><span class="c"># /v3/ordered-product-details — GET — NEAR-DEPRECATED — hits: 0 / 3 / 3 / 3</span>
+<span class="c"># same flow as v4 but routed via downstream.new.orderdetails.endpoint (v3)</span>
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v3/ordered-product-details?orderId={orderId}&amp;userId={userId}'</span> \
+  -H <span class="s">'Cookie: session_id={jwt}'</span>
+<span class="res"># ◄─ 200 · APIResponse&lt;OrderHistoryDetailsResponseDto&gt;</span>
+
+<span class="c"># /v2/ordered-product-details — GET — DEPRECATED — hits: 0 / 10 / 10 / 10</span>
+<span class="c"># NOTE: takes only orderId (no userId); userId is read from the OMS subOrder response</span>
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v2/ordered-product-details?orderId={orderId}'</span> \
+  -H <span class="s">'Cookie: session_id={jwt}'</span>
+<span class="res"># ◄─ 200 · APIResponse&lt;OrderHistoryDetailsResponseDto&gt;</span>
+
+<span class="c"># /v1/ordered-product-details — GET — DEPRECATED — hits: 0 / 0 / 0 / 0</span>
+<span class="c"># oldest shape; returns OrderHistoryDetailsResponseDtoV1 (productAssets, per-item skuAssets)</span>
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v1/ordered-product-details?orderId={orderId}'</span> \
+  -H <span class="s">'Cookie: session_id={jwt}'</span>
+<span class="res"># ◄─ 200 · APIResponse&lt;OrderHistoryDetailsResponseDtoV1&gt;</span>
+
+<span class="c"># /v1/transactions/remove — PUT — UNUSED (0 traffic both sides) — hits: 0 / 0 / 0 / 0</span>
+<span class="c"># bulk remove; downstream.remove.multiple.transactions.url (diagnostics only)</span>
+curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.onsurity.internal/aggregator/api/v1/transactions/remove'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"productList":[{"clientId":"LABTEST_PROD","transactionId":"T1"},{"clientId":"LABTEST_PROD","transactionId":"T2"}]}'</span>
+<span class="res"># ◄─ 200 · APIResponse&lt;RemoveTransactionsResponse&gt; { removedTransactionIds[], message, isSuccess }</span>
+
+<span class="c"># /health — GET — INFRA probe (monitoring / load balancer); not via gateway</span>
+curl -X <span class="m">GET</span> <span class="s">'http://aggregator.onsurity.internal/health'</span>
+<span class="res"># ◄─ 200 · health/liveness payload</span></pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Source of truth: <code>AggregatorController</code> · <code>AggregatorService</code> · <code>application-production.properties</code> — backend-oms-aggregator. Migration tracking: WE-1670.
+</footer>
