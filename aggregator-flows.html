@@ -280,9 +280,9 @@
         <div class="node agg"><div class="role">aggregator</div><div class="name">productDetails()</div><div class="ep-call">groupBy(items, clientId) → parallel Flux/Mono</div></div>
         <div class="fan">
           <div class="branches">
-            <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics — validate</div><div class="burl">POST diagnostics.onsurity.internal/diagnostics/api/v1/validate</div></div>
-            <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation — validate</div><div class="burl">POST consultation.onsurity.internal/api/v1/user/{userId}/validate</div></div>
-            <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers — validate</div><div class="burl">POST offers.onsurity.internal/api/offers/v1/user/{userId}/validate</div></div>
+            <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics — validate</div><div class="burl">POST diagnostics.internal.example/diagnostics/api/v1/validate</div></div>
+            <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation — validate</div><div class="burl">POST consultation.internal.example/api/v1/user/{userId}/validate</div></div>
+            <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers — validate</div><div class="burl">POST offers.internal.example/api/offers/v1/user/{userId}/validate</div></div>
           </div>
         </div>
         <div class="conn lbl-conn"><span class="ctext">merge skuDetails[] · checkUnsuccessfulMeta per bucket</span></div>
@@ -291,7 +291,7 @@
       <div class="code-wrap">
         <div class="code-bar"><i class="dot" style="background:#2f9e5e"></i>curl + response · product-details fan-out</div>
 <pre><span class="req"># ── 1) cart-service ─► aggregator · REQUEST</span>
-curl -X <span class="m">POST</span> <span class="s">'http://aggregator.onsurity.internal/aggregator/api/v1/user/{userId}/product-details'</span> \
+curl -X <span class="m">POST</span> <span class="s">'http://aggregator.internal.example/aggregator/api/v1/user/{userId}/product-details'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{
         "items": [
@@ -313,7 +313,7 @@ curl -X <span class="m">POST</span> <span class="s">'http://aggregator.onsurity.
 }</span>
 
 <span class="req"># ── 2) aggregator ─► Diagnostics (clientId = LABTEST_PROD) · REQUEST</span>
-curl -X <span class="m">POST</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/validate'</span> \
+curl -X <span class="m">POST</span> <span class="s">'http://diagnostics.internal.example/diagnostics/api/v1/validate'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"items":[{"productId":"P1","skuId":"SKU_LAB","quantity":1,"clientId":"LABTEST_PROD","itemId":101,"onBehalfOfId":"{userId}","transactionId":"T1"}],"userId":"{userId}"}'</span>
 <span class="res"># ◄─ RESPONSE 200 · DownStreamProductDetailsResponseDto { meta, data } · data is opaque (Object), passed through into skuDetails[]</span>
@@ -323,7 +323,7 @@ curl -X <span class="m">POST</span> <span class="s">'http://diagnostics.onsurity
 }</span>
 
 <span class="req"># ── 3) aggregator ─► Consultation (clientId = DC_PROD) · REQUEST</span>
-curl -X <span class="m">POST</span> <span class="s">'http://consultation.onsurity.internal/api/v1/user/{userId}/validate'</span> \
+curl -X <span class="m">POST</span> <span class="s">'http://consultation.internal.example/api/v1/user/{userId}/validate'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"items":[{"productId":"P2","skuId":"SKU_DC","quantity":1,"clientId":"DC_PROD","itemId":102,"onBehalfOfId":"{userId}","transactionId":"T2"}],"userId":"{userId}"}'</span>
 <span class="res"># ◄─ RESPONSE 200 · DownStreamProductDetailsResponseDto { meta, data }</span>
@@ -333,7 +333,7 @@ curl -X <span class="m">POST</span> <span class="s">'http://consultation.onsurit
 }</span>
 
 <span class="req"># ── 4) aggregator ─► Offers (clientId = OFFER_PROD) · REQUEST</span>
-curl -X <span class="m">POST</span> <span class="s">'http://offers.onsurity.internal/api/offers/v1/user/{userId}/validate'</span> \
+curl -X <span class="m">POST</span> <span class="s">'http://offers.internal.example/api/offers/v1/user/{userId}/validate'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"items":[{"productId":"P3","skuId":"SKU_OFF","quantity":1,"clientId":"OFFER_PROD","itemId":103,"onBehalfOfId":"{userId}","transactionId":"T3"}],"userId":"{userId}"}'</span>
 <span class="res"># ◄─ RESPONSE 200 · DownStreamProductDetailsResponseDto { meta, data }</span>
@@ -369,30 +369,30 @@ curl -X <span class="m">POST</span> <span class="s">'http://offers.onsurity.inte
       <div class="seq">
         <div class="step in"><div class="num">↓</div><div class="body"><div class="what">Mobile app → Gateway → Aggregator <code>orderDetailsV4()</code></div><div class="call">GET /aggregator/api/v4/ordered-product-details?orderId=&amp;userId=  · Cookie: session_id</div></div></div>
         <div class="step"><div class="num">✓</div><div class="body"><div class="what"><strong>validateUserAccess(userId)</strong> — in-process; throws <code>ACCESS_DENIED</code> on mismatch</div><div class="call">UserAccessService · AuthContext (ThreadLocal) vs requested userId — WE-1071</div></div></div>
-        <div class="step"><div class="num">1</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — fetch order + child orders</div><div class="call">GET orders.onsurity.internal/order/api/v1/order/{orderId}/subOrder → childOrderList[]</div></div></div>
-        <div class="step"><div class="num">2</div><div class="body"><div class="what">Aggregator → <strong>Diagnostics</strong> — provider threshold <em>(per child, status ≠ CREATED)</em></div><div class="call">GET diagnostics.onsurity.internal/diagnostics/api/v1/provider/order/{childOrderId}/get-provider</div></div></div>
+        <div class="step"><div class="num">1</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — fetch order + child orders</div><div class="call">GET orders.internal.example/order/api/v1/order/{orderId}/subOrder → childOrderList[]</div></div></div>
+        <div class="step"><div class="num">2</div><div class="body"><div class="what">Aggregator → <strong>Diagnostics</strong> — provider threshold <em>(per child, status ≠ CREATED)</em></div><div class="call">GET diagnostics.internal.example/diagnostics/api/v1/provider/order/{childOrderId}/get-provider</div></div></div>
       </div>
       <p class="lbl" style="margin-top:18px">3 · downstream order-details by clientId <span style="text-transform:none;letter-spacing:0;color:var(--faint)">(downstream.new.orderdetails.endpoint_V1)</span></p>
       <div class="branches">
-        <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics</div><div class="burl">GET diagnostics.onsurity.internal/diagnostics/api/v3/order/{childOrderId}/user/{userId}</div></div>
-        <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation</div><div class="burl">GET consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}</div></div>
-        <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers</div><div class="burl">GET offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}</div></div>
+        <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics</div><div class="burl">GET diagnostics.internal.example/diagnostics/api/v3/order/{childOrderId}/user/{userId}</div></div>
+        <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation</div><div class="burl">GET consultation.internal.example/api/v2/user/{userId}/orders/{childOrderId}</div></div>
+        <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers</div><div class="burl">GET offers.internal.example/api/offers/v2/user/{userId}/orders/{childOrderId}</div></div>
       </div>
       <div class="seq" style="margin-top:14px">
-        <div class="step"><div class="num">4</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — retry-payment availability</div><div class="call">GET orders.onsurity.internal/order/api/v1/user/{userId}/order/{orderId}/check-retry-payment</div></div></div>
+        <div class="step"><div class="num">4</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — retry-payment availability</div><div class="call">GET orders.internal.example/order/api/v1/user/{userId}/order/{orderId}/check-retry-payment</div></div></div>
         <div class="step in"><div class="num">↑</div><div class="body"><div class="what">Aggregator → app — aggregate &amp; return</div><div class="call">APIResponse[ OrderHistoryDetailsResponseDto { billDetails, retryPayment, orderDetails[], paymentStatus… } ]</div></div></div>
       </div>
       <div class="code-wrap">
         <div class="code-bar"><i class="dot" style="background:#2f6fe0"></i>curl + response · v4 ordered-product-details</div>
 <pre><span class="req"># ── 1) app ─► gateway ─► aggregator · REQUEST</span>
-curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v4/ordered-product-details?orderId={orderId}&amp;userId={userId}'</span> \
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.example.com/aggregator/api/v4/ordered-product-details?orderId={orderId}&amp;userId={userId}'</span> \
   -H <span class="s">'Cookie: session_id={jwt}'</span>
 <span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;OrderHistoryDetailsResponseDto&gt; (final aggregated payload — see step 6)</span>
 
 <span class="c"># (in-process) validateUserAccess(userId) → throws ACCESS_DENIED (403) on mismatch (WE-1071); no HTTP hop</span>
 
 <span class="req"># ── 2) aggregator ─► OMS : order + child orders · REQUEST</span>
-curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.internal/order/api/v1/order/{orderId}/subOrder'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://orders.internal.example/order/api/v1/order/{orderId}/subOrder'</span>
 <span class="res"># ◄─ RESPONSE 200 · GetOrderAndChildOrders (note JSON keys: orders, orderAmount, cntAmount)</span>
 <span class="j">{
   "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
@@ -406,7 +406,7 @@ curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.inter
 }</span>
 
 <span class="req"># ── 3) aggregator ─► Diagnostics : provider threshold (per child where status != CREATED) · REQUEST</span>
-curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/provider/order/{childOrderId}/get-provider'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.internal.example/diagnostics/api/v1/provider/order/{childOrderId}/get-provider'</span>
 <span class="res"># ◄─ RESPONSE 200 · ProviderClass · data is the threshold amount as a String</span>
 <span class="j">{
   "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
@@ -415,11 +415,11 @@ curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.
 
 <span class="req"># ── 4) aggregator ─► downstream order details by clientId (v4 routing) · REQUEST</span>
 <span class="c">#    LABTEST_PROD</span>
-curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v3/order/{childOrderId}/user/{userId}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.internal.example/diagnostics/api/v3/order/{childOrderId}/user/{userId}'</span>
 <span class="c">#    DC_PROD</span>
-curl -X <span class="m">GET</span> <span class="s">'http://consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://consultation.internal.example/api/v2/user/{userId}/orders/{childOrderId}'</span>
 <span class="c">#    OFFER_PROD</span>
-curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://offers.internal.example/api/offers/v2/user/{userId}/orders/{childOrderId}'</span>
 <span class="res"># ◄─ RESPONSE 200 · OrderHistoryDetails { meta, data } · data is { "&lt;serviceKey&gt;": [ … ] }, grouped/reduced by its top-level key</span>
 <span class="j">{
   "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
@@ -432,7 +432,7 @@ curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.inter
 }</span>
 
 <span class="req"># ── 5) aggregator ─► OMS : retry payment availability · REQUEST</span>
-curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.internal/order/api/v1/user/{userId}/order/{orderId}/check-retry-payment'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://orders.internal.example/order/api/v1/user/{userId}/order/{orderId}/check-retry-payment'</span>
 <span class="res"># ◄─ RESPONSE 200 · CheckRetryPayment (failures here are swallowed → retryPayment defaults to false)</span>
 <span class="j">{
   "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
@@ -474,15 +474,15 @@ curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.inter
       </div>
       <p class="lbl">Flow — identity → orders → per-child enrichment</p>
       <div class="seq">
-        <div class="step in"><div class="num">↓</div><div class="body"><div class="what">Admin Panel v2 → Gateway → Aggregator <code>getOrderDetails()</code></div><div class="call">GET /aggregator/api/v2/orderDetails?page&amp;size&amp;phoneNumber&amp;startDate&amp;endDate&amp;clientId[]  · CORS admin-panel-v2.onsurity.com</div></div></div>
-        <div class="step"><div class="num">1</div><div class="body"><div class="what">Aggregator → <strong>Identity</strong> — resolve user by mobile</div><div class="call">GET identity.onsurity.internal/api/v1/users/get-by-mobile?mobile={mobile} → userId, name, email</div></div></div>
-        <div class="step"><div class="num">2</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — paginated orders (POST)</div><div class="call">POST orders.onsurity.internal/order/api/v1/orders?page=&amp;size=  body { startDate, endDate, userId, clientId[] } → childOrderList[]</div></div></div>
+        <div class="step in"><div class="num">↓</div><div class="body"><div class="what">Admin Panel v2 → Gateway → Aggregator <code>getOrderDetails()</code></div><div class="call">GET /aggregator/api/v2/orderDetails?page&amp;size&amp;phoneNumber&amp;startDate&amp;endDate&amp;clientId[]  · CORS admin-panel-v2.example.com</div></div></div>
+        <div class="step"><div class="num">1</div><div class="body"><div class="what">Aggregator → <strong>Identity</strong> — resolve user by mobile</div><div class="call">GET identity.internal.example/api/v1/users/get-by-mobile?mobile={mobile} → userId, name, email</div></div></div>
+        <div class="step"><div class="num">2</div><div class="body"><div class="what">Aggregator → <strong>OMS</strong> — paginated orders (POST)</div><div class="call">POST orders.internal.example/order/api/v1/orders?page=&amp;size=  body { startDate, endDate, userId, clientId[] } → childOrderList[]</div></div></div>
       </div>
       <p class="lbl" style="margin-top:18px">3 · per-child order-details by clientId <span style="text-transform:none;letter-spacing:0;color:var(--faint)">(legacy v2 · downstream.orderdetails.endpoint)</span></p>
       <div class="branches">
-        <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics</div><div class="burl">GET diagnostics.onsurity.internal/diagnostics/api/v1/order/{childOrderId}</div></div>
-        <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation</div><div class="burl">GET consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}</div></div>
-        <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers</div><div class="burl">GET offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}</div></div>
+        <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="bsvc">Diagnostics</div><div class="burl">GET diagnostics.internal.example/diagnostics/api/v1/order/{childOrderId}</div></div>
+        <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="bsvc">Consultation</div><div class="burl">GET consultation.internal.example/api/v2/user/{userId}/orders/{childOrderId}</div></div>
+        <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="bsvc">Offers</div><div class="burl">GET offers.internal.example/api/offers/v2/user/{userId}/orders/{childOrderId}</div></div>
       </div>
       <div class="seq" style="margin-top:14px">
         <div class="step in"><div class="num">↑</div><div class="body"><div class="what">Aggregator → Gateway → Admin Panel v2 — group + paginate</div><div class="call">APIResponse[ OrderResponseDetailsV2 { userName, phoneNumber, email, orderDetails[], size, totalPages, totalElementCount } ]</div></div></div>
@@ -490,12 +490,12 @@ curl -X <span class="m">GET</span> <span class="s">'http://orders.onsurity.inter
       <div class="code-wrap">
         <div class="code-bar"><i class="dot" style="background:#2f6fe0"></i>curl + response · v2 orderDetails</div>
 <pre><span class="req"># ── 1) admin panel ─► gateway ─► aggregator · REQUEST</span>
-curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v2/orderDetails?page=1&amp;size=10&amp;phoneNumber={mobile}&amp;startDate=2026-01-01&amp;endDate=2026-06-25&amp;clientId=LABTEST_PROD&amp;clientId=DC_PROD'</span> \
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.example.com/aggregator/api/v2/orderDetails?page=1&amp;size=10&amp;phoneNumber={mobile}&amp;startDate=2026-01-01&amp;endDate=2026-06-25&amp;clientId=LABTEST_PROD&amp;clientId=DC_PROD'</span> \
   -H <span class="s">'Cookie: session_id={jwt}'</span>
 <span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;OrderResponseDetailsV2&gt; (final aggregated payload — see step 4)</span>
 
 <span class="req"># ── 2) aggregator ─► Identity : resolve user by mobile · REQUEST</span>
-curl -X <span class="m">GET</span> <span class="s">'http://identity.onsurity.internal/api/v1/users/get-by-mobile?mobile={mobile}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://identity.internal.example/api/v1/users/get-by-mobile?mobile={mobile}'</span>
 <span class="res"># ◄─ RESPONSE 200 · IdentityApiResponse · data.id becomes userId for the OMS query</span>
 <span class="j">{
   "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS" },
@@ -507,7 +507,7 @@ curl -X <span class="m">GET</span> <span class="s">'http://identity.onsurity.int
 }</span>
 
 <span class="req"># ── 3) aggregator ─► OMS : paginated orders (POST) · REQUEST</span>
-curl -X <span class="m">POST</span> <span class="s">'http://orders.onsurity.internal/order/api/v1/orders?page=1&amp;size=10'</span> \
+curl -X <span class="m">POST</span> <span class="s">'http://orders.internal.example/order/api/v1/orders?page=1&amp;size=10'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"startDate":"2026-01-01","endDate":"2026-06-25","userId":"{userId}","clientId":["LABTEST_PROD","DC_PROD"]}'</span>
 <span class="res"># ◄─ RESPONSE 200 · OrderDetailsResponse { meta, data: { orders[], size, totalPages, totalElementCount } }</span>
@@ -521,11 +521,11 @@ curl -X <span class="m">POST</span> <span class="s">'http://orders.onsurity.inte
 
 <span class="req"># ── 4) aggregator ─► downstream order details per child (legacy v2 routing) · REQUEST</span>
 <span class="c">#    LABTEST_PROD</span>
-curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/order/{childOrderId}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://diagnostics.internal.example/diagnostics/api/v1/order/{childOrderId}'</span>
 <span class="c">#    DC_PROD</span>
-curl -X <span class="m">GET</span> <span class="s">'http://consultation.onsurity.internal/api/v2/user/{userId}/orders/{childOrderId}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://consultation.internal.example/api/v2/user/{userId}/orders/{childOrderId}'</span>
 <span class="c">#    OFFER_PROD</span>
-curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.internal/api/offers/v2/user/{userId}/orders/{childOrderId}'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://offers.internal.example/api/offers/v2/user/{userId}/orders/{childOrderId}'</span>
 <span class="res"># ◄─ RESPONSE 200 · OrderHistoryDetails { meta, data } · data is { "&lt;serviceKey&gt;": [ … ] }, grouped by top-level key</span>
 <span class="j">{
   "meta": { "isSuccess": <span class="jb">true</span>, "statusCode": "200", "responseMessage": "SUCCESS", "displayMessage": "", "success": 1 },
@@ -574,9 +574,9 @@ curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.inter
             <div class="branch b-oms"><div class="bkey">action = DELETE | UPDATE</div><div class="bsvc">→ HTTP DELETE</div><div class="burl">{clientId}/transaction/remove</div></div>
           </div>
           <div class="branches" style="margin-top:14px">
-            <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="burl">diagnostics.onsurity.internal/diagnostics/api/v1/transaction/remove</div></div>
-            <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="burl">consultation.onsurity.internal/api/v1/transaction/remove</div></div>
-            <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="burl">offers.onsurity.internal/api/offers/v1/transaction/remove</div></div>
+            <div class="branch b-diag"><div class="bkey">LABTEST_PROD</div><div class="burl">diagnostics.internal.example/diagnostics/api/v1/transaction/remove</div></div>
+            <div class="branch b-cons"><div class="bkey">DC_PROD</div><div class="burl">consultation.internal.example/api/v1/transaction/remove</div></div>
+            <div class="branch b-offer"><div class="bkey">OFFER_PROD</div><div class="burl">offers.internal.example/api/offers/v1/transaction/remove</div></div>
           </div>
         </div>
         <div class="conn lbl-conn"><span class="ctext">DownStreamUpdateTransactionDto · relay meta error if !isSuccess</span></div>
@@ -585,7 +585,7 @@ curl -X <span class="m">GET</span> <span class="s">'http://offers.onsurity.inter
       <div class="code-wrap">
         <div class="code-bar"><i class="dot" style="background:#c07a17"></i>curl + response · transaction update</div>
 <pre><span class="req"># ── 1) cart-service ─► aggregator · REQUEST</span>
-curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.onsurity.internal/aggregator/api/v1/transaction/update'</span> \
+curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.internal.example/aggregator/api/v1/transaction/update'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"clientId":"LABTEST_PROD","transactionId":"T123","quantity":1,"action":"ADD"}'</span>
 <span class="res"># ◄─ RESPONSE 200 · APIResponse&lt;UpdateTransactionResponseDto&gt; (relays downstream data; see step 2)</span>
@@ -595,14 +595,14 @@ curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.onsurity.i
 }</span>
 
 <span class="req"># ── 2a) action = ADD | SUBTRACT ─► downstream HTTP PUT · REQUEST</span>
-curl -X <span class="m">PUT</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/transaction/remove'</span> \
+curl -X <span class="m">PUT</span> <span class="s">'http://diagnostics.internal.example/diagnostics/api/v1/transaction/remove'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"clientId":"LABTEST_PROD","transactionId":"T123","quantity":1,"action":"ADD"}'</span>
-<span class="c">#    DC_PROD    ─► consultation.onsurity.internal/api/v1/transaction/remove</span>
-<span class="c">#    OFFER_PROD ─► offers.onsurity.internal/api/offers/v1/transaction/remove</span>
+<span class="c">#    DC_PROD    ─► consultation.internal.example/api/v1/transaction/remove</span>
+<span class="c">#    OFFER_PROD ─► offers.internal.example/api/offers/v1/transaction/remove</span>
 
 <span class="req"># ── 2b) action = DELETE | UPDATE ─► downstream HTTP DELETE (same URLs) · REQUEST</span>
-curl -X <span class="m">DELETE</span> <span class="s">'http://diagnostics.onsurity.internal/diagnostics/api/v1/transaction/remove'</span> \
+curl -X <span class="m">DELETE</span> <span class="s">'http://diagnostics.internal.example/diagnostics/api/v1/transaction/remove'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"clientId":"LABTEST_PROD","transactionId":"T123","action":"DELETE"}'</span>
 <span class="res"># ◄─ RESPONSE 200 · DownStreamUpdateTransactionDto { meta, data } (same shape for 2a and 2b)</span>
@@ -630,31 +630,31 @@ curl -X <span class="m">DELETE</span> <span class="s">'http://diagnostics.onsuri
         <div class="code-bar"><i class="dot" style="background:#8a93a3"></i>curl — legacy / inactive routes (hits: 5d / 30d / 60d* / 90d*)</div>
 <pre><span class="c"># /v3/ordered-product-details — GET — NEAR-DEPRECATED — hits: 0 / 3 / 3 / 3</span>
 <span class="c"># same flow as v4 but routed via downstream.new.orderdetails.endpoint (v3)</span>
-curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v3/ordered-product-details?orderId={orderId}&amp;userId={userId}'</span> \
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.example.com/aggregator/api/v3/ordered-product-details?orderId={orderId}&amp;userId={userId}'</span> \
   -H <span class="s">'Cookie: session_id={jwt}'</span>
 <span class="res"># ◄─ 200 · APIResponse&lt;OrderHistoryDetailsResponseDto&gt;</span>
 
 <span class="c"># /v2/ordered-product-details — GET — DEPRECATED — hits: 0 / 10 / 10 / 10</span>
 <span class="c"># NOTE: takes only orderId (no userId); userId is read from the OMS subOrder response</span>
-curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v2/ordered-product-details?orderId={orderId}'</span> \
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.example.com/aggregator/api/v2/ordered-product-details?orderId={orderId}'</span> \
   -H <span class="s">'Cookie: session_id={jwt}'</span>
 <span class="res"># ◄─ 200 · APIResponse&lt;OrderHistoryDetailsResponseDto&gt;</span>
 
 <span class="c"># /v1/ordered-product-details — GET — DEPRECATED — hits: 0 / 0 / 0 / 0</span>
 <span class="c"># oldest shape; returns OrderHistoryDetailsResponseDtoV1 (productAssets, per-item skuAssets)</span>
-curl -X <span class="m">GET</span> <span class="s">'https://gateway.onsurity.com/aggregator/api/v1/ordered-product-details?orderId={orderId}'</span> \
+curl -X <span class="m">GET</span> <span class="s">'https://gateway.example.com/aggregator/api/v1/ordered-product-details?orderId={orderId}'</span> \
   -H <span class="s">'Cookie: session_id={jwt}'</span>
 <span class="res"># ◄─ 200 · APIResponse&lt;OrderHistoryDetailsResponseDtoV1&gt;</span>
 
 <span class="c"># /v1/transactions/remove — PUT — UNUSED (0 traffic both sides) — hits: 0 / 0 / 0 / 0</span>
 <span class="c"># bulk remove; downstream.remove.multiple.transactions.url (diagnostics only)</span>
-curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.onsurity.internal/aggregator/api/v1/transactions/remove'</span> \
+curl -X <span class="m">PUT</span> <span class="s">'http://aggregator.internal.example/aggregator/api/v1/transactions/remove'</span> \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"productList":[{"clientId":"LABTEST_PROD","transactionId":"T1"},{"clientId":"LABTEST_PROD","transactionId":"T2"}]}'</span>
 <span class="res"># ◄─ 200 · APIResponse&lt;RemoveTransactionsResponse&gt; { removedTransactionIds[], message, isSuccess }</span>
 
 <span class="c"># /health — GET — INFRA probe (monitoring / load balancer); not via gateway</span>
-curl -X <span class="m">GET</span> <span class="s">'http://aggregator.onsurity.internal/health'</span>
+curl -X <span class="m">GET</span> <span class="s">'http://aggregator.internal.example/health'</span>
 <span class="res"># ◄─ 200 · health/liveness payload</span></pre>
       </div>
     </div>

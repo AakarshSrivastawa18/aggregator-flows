@@ -1,9 +1,9 @@
 # Aggregator — Endpoint Flows & curl
 
-Internal documentation of the `backend-oms-aggregator` service endpoint flows,
-fan-out targets, curl request/response examples, and the OMS migration plan
-("Migrate to" column / split notes / per-card badges).
+Documentation of the OMS aggregator service endpoint flows, fan-out targets,
+curl request/response examples, and the migration plan ("Migrate to" column /
+split notes / per-card badges).
 
-Open `index.html` in a browser to view.
+Open `index.html` in a browser to view, or see the deployed page via GitHub Pages.
 
-> Internal — contains Onsurity internal service hostnames. Keep this repo private.
+> Note: internal hostnames have been masked (`*.internal.example`, `example.com`).
